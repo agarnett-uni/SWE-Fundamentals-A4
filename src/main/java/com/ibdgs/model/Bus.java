@@ -7,6 +7,7 @@ public class Bus {
     private int capacity;
     private double fuelLevel;
     private String fuelType; // Diesel, Hybrid, Electricity
+    private Driver assignedDriver; // Optional, can be null
 
     // Constructor
     public Bus(String busID, int capacity, double fuelLevel, String fuelType) {
@@ -14,6 +15,7 @@ public class Bus {
         this.capacity = capacity;
         this.fuelLevel = fuelLevel;
         this.fuelType = fuelType;
+        this.assignedDriver = null;
     }
 
     // Getters and Setters
@@ -47,6 +49,14 @@ public class Bus {
 
     public void setFuelType(String fuelType) {
         this.fuelType = fuelType;
+    }
+
+    public Driver getAssignedDriver() {
+        return assignedDriver;
+    }
+
+    public void setAssignedDriver(Driver assignedDriver) {
+        this.assignedDriver = assignedDriver;
     }
 
     @Override
