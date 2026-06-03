@@ -1,10 +1,9 @@
 package com.ibdgs.validator;
 
 import com.ibdgs.exception.ValidationException;
-import com.ibdgs.model.Driver;
+import com.ibdgs.model.Bus;
 
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.Set;
 
@@ -19,6 +18,9 @@ import java.util.Set;
  **/
 
 public final class BusValidator {
+
+    public static final Set<String> ALLOWED_FUEL_TYPES =
+            Set.of("Diesel", "Hybrid", "Electric");
 
     private BusValidator() { /* utility class */ }
 
@@ -68,5 +70,8 @@ public final class BusValidator {
                     "B5: only drivers with Heavy or PublicTransport license can drive Hybrid and Electric buses (licenseType: " + licenseType + ", fuelType: " + fuelType + ")");
         }
     }
+
+    // Combines all classes for new bus creation
+
 
 }
