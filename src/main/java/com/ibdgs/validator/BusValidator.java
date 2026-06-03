@@ -4,7 +4,7 @@ import com.ibdgs.exception.ValidationException;
 import com.ibdgs.model.Bus;
 
 import java.time.LocalDate;
-import java.time.format.ResolverStyle;
+
 import java.util.Set;
 
 /** Validator that enforces conditions as outlined in assessment spec
@@ -73,5 +73,36 @@ public final class BusValidator {
 
     // Combines all classes for new bus creation
 
+    public static void validateNewBus(Bus b) {
+        validateBusID(b.getBusID());
+        if (b.getCapacity() <= 0) {
+            throw new ValidationException("Capacity must be positive");
+        }
+        if (b.getFuelLevel() < 0) {
+            throw new ValidationException("Fuel level cannot be negative");
+        }
+        if (!ALLOWED_FUEL_TYPES.contains(b.getFuelType())) {
+            throw new ValidationException(
+                    "Invalid fuel type: " + b.getFuelType() + ". Allowed types: " + ALLOWED_FUEL_TYPES);
+        }
+        
+    }
 
+    public static void validateUpdate(Bus existing, Bus updated) {
+        if (!existing.getBusID().equals(updated.getBusID())) {
+            throw new ValidationException("B1: busID cannot be changed during update");
+        }
+        validateCapacityUpdate(existing.getCapacity(), updated.getCapacity());
+        if (existing.getCapacity() < updated.getCapacity()) {
+            throw new ValidationException("B2: capacity cannot increase during update");
+        }
+        if (updated.getFuelLevel() < 0) {
+            throw new ValidationException("Fuel level cannot be negative");
+        }
+        if (!ALLOWED_FUEL_TYPES.contains(updated.getFuelType())) {
+            throw new ValidationException(
+                    "Invalid fuel type: " + updated.getFuelType() + ". Allowed types: " + ALLOWED_FUEL_TYPES);
+        }
+    }
 }
+
