@@ -59,6 +59,14 @@ public class Bus {
         this.assignedDriver = assignedDriver;
     }
 
+    public Bus copy() {
+        Bus copy = new Bus(busID, capacity, fuelLevel, fuelType);
+        if (assignedDriver != null) {
+            copy.setAssignedDriver(assignedDriver.copy());
+        }
+        return copy;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
