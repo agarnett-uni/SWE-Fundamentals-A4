@@ -27,7 +27,6 @@ public class BusRepository {
         load();
     }
 
-
     // CRUD
     public void add(Bus b) {
         BusValidator.validateNewBus(b);
@@ -66,5 +65,52 @@ public class BusRepository {
         return copy;
     }
 
+    private void load() {
+        buses.clear();
+        if (!Files.exists(file)) return;
+        try {
+            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            for (String raw : lines) {
+                String line = raw.trim();
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                Bus b = parseLine(line);
+                buses.put(b.getBusID(), b);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to load buses from " + file, e);
+        }
+    }
 
+    private void save() {
+        try {
+            List<String> lines = new ArrayList<>();
+            lines.add(HEADER);
+            for (Bus b : buses.values()) {
+                lines.add(serialize(b));
+            }
+            if (file.getParent() != null) Files.createDirectories(file.getParent());
+            Files.write(file, lines, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to save buses to " + file, e);
+        }
+    }
+    static String serialize(Bus b) {
+        return String.join(";",
+                b.getBusID(),
+                Integer.toString(b.getCapacity()),
+                Double.toString(b.getFuelLevel()),
+                b.getFuelType());
+
+    }
+    static Bus parseLine(String line) {
+        String[] parts = line.split(";", -1);
+        if (parts.length != 4) {
+            throw new RuntimeException("Malformed bus line: " + line);
+        }
+        return new Bus(
+                parts[0],
+                Integer.parseInt(parts[1]),
+                Double.parseDouble(parts[2]),
+                parts[3]);
+    }
 }

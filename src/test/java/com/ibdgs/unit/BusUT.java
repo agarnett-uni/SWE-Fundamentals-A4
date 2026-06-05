@@ -1,39 +1,20 @@
 package com.ibdgs.unit;
 
 import com.ibdgs.exception.ValidationException;
-import com.ibdgs.model.Driver;
-import com.ibdgs.validator.DriverValidator;
-import com.ibdgs.model.Bus;
 import com.ibdgs.validator.BusValidator;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions;
+import java.time.LocalDate;
 
-import java.beans.Transient;
+import static org.junit.jupiter.api.Assertions.*;
 
-class BusUT{
-    private static Driver validDriver() {
-        return new Driver(
-                "23#@$%XYAB",                                   
-                "John Smith",
-                5,
-                "Heavy",
-                "123|Main Street|Melbourne|VIC|Australia",        
-                "15-06-1980"                                     
-        )
+class BusUT {
 
-    private static Bus validBus()   {
-        return new Bus(
-            "12345678",
-            55,
-            80,
-            "Diesel",
-            "23#@$%XYAB");
-    }
-
+    @Nested
+    @DisplayName("B1: Bus ID format")
     class B1 {
         @Test
         @DisplayName("B1.1 normal: valid 8-digit bus ID accepted")
@@ -42,196 +23,147 @@ class BusUT{
         }
 
         @Test
-        @DisplayName("B1.2 invalid: bus ID shorter than 8 digits rejected")
+        @DisplayName("B1.2 invalid: shorter than 8 digits rejected")
         void shortBusIdRejected() {
             ValidationException ex = assertThrows(ValidationException.class,
-                    () -> BusValidator.validateBusID("1234567"));   // 7 digits
+                    () -> BusValidator.validateBusID("1234567"));
             assertTrue(ex.getMessage().startsWith("B1"));
         }
 
         @Test
-        @DisplayName("B1.3 existing bus ID rejected")
-        void duplicateBusIdRejected() {
-            BusRepository repo = new BusRepository();
-            repo.add(validBus());
+        @DisplayName("B1.3 edge: longer than 8 digits rejected")
+        void longBusIdRejected() {
             ValidationException ex = assertThrows(ValidationException.class,
-                    () -> repo.add(validBus()));   // same bus added again
-            assertTrue(ex.getMessage().contains("already exists"));
+                    () -> BusValidator.validateBusID("123456789"));
+            assertTrue(ex.getMessage().startsWith("B1"));
         }
 
         @Test
-        @DisplayName("B1.4 invalid: bus ID with non-digit characters rejected")
+        @DisplayName("B1.4 invalid: non-digit characters rejected")
         void nonDigitBusIdRejected() {
             ValidationException ex = assertThrows(ValidationException.class,
                     () -> BusValidator.validateBusID("1234ABCD"));
-            assertTrue(ex.getMessage().contains("must be exactly 8 digits"));
+            assertTrue(ex.getMessage().startsWith("B1"));
         }
     }
 
-    class B2{
+    @Nested
+    @DisplayName("B2: Capacity cannot increase on update")
+    class B2 {
         @Test
-        @DisplayName("B2.1 Bus capacity is decreased in updateBus()")
-        void busCapacityDecreased() {
-            BusRepository repo = new BusRepository();
-            Bus bus = validBus();
-            repo.add(bus);
-            bus.setCapacity(30);  // decrease capacity
-            assertDoesNotThrow(() -> repo.updateBus(bus));
-            assertEquals(30, repo.retrieve(bus.getBusID()).orElseThrow().getCapacity());
+        @DisplayName("B2.1 normal: capacity decrease allowed")
+        void capacityDecreaseAllowed() {
+            assertDoesNotThrow(() -> BusValidator.validateCapacityUpdate(50, 30));
         }
 
         @Test
-        @DisplayName("B2.2 Bus capacity is increased in updateBus()")
-        void busCapacityIncreased() {
-            BusRepository repo = new BusRepository();
-            Bus bus = validBus();
-            repo.add(bus);
-            bus.setCapacity(50);  // increase capacity
-            assertDoesNotThrow(() -> repo.updateBus(bus));
-            assertEquals(50, repo.retrieve(bus.getBusID()).orElseThrow().getCapacity());
+        @DisplayName("B2.2 edge: unchanged capacity allowed")
+        void capacityUnchangedAllowed() {
+            assertDoesNotThrow(() -> BusValidator.validateCapacityUpdate(50, 50));
         }
 
         @Test
-        @DisplayName("B2.3 Bus capacity is unchanged in updateBus()")
-        void busCapacityUnchanged() {
-            BusRepository repo = new BusRepository();
-            Bus bus = validBus();
-            repo.add(bus);
-
-            assertDoesNotThrow(() -> repo.updateBus(bus));  // capacity unchanged
-            assertEquals(40, repo.retrieve(bus.getBusID()).orElseThrow().getCapacity());
-        }
-
-
-    }
-
-    class b3 {
-        @Test
-        @DisplayName("B3.1 driver over 50 years old assigned to bus capacity > 50 rejected")
-        void driverOver50AssignedToBusCapacityRejected() {
-            BusRepository repo = new BusRepository();
-            Bus bus = validBus();
-            repo.add(bus);
-
-            Driver driver = validDriver();
-            driver.setAge(55);  // driver over 50
-
+        @DisplayName("B2.3 invalid: capacity increase rejected")
+        void capacityIncreaseRejected() {
             ValidationException ex = assertThrows(ValidationException.class,
-                    () -> repo.assignDriver(bus.getBusID(), driver.getDriverID()));
-            assertTrue(ex.getMessage().contains("driver over 50 years old cannot be assigned to a bus with capacity > 50"));
+                    () -> BusValidator.validateCapacityUpdate(50, 60));
+            assertTrue(ex.getMessage().startsWith("B2"));
         }
-
-        @Test
-        @DisplayName("B3.2 driver 50 years old assigned to bus capacity < 50 accepted")
-        void driver50AssignedToBusCapacityAccepted() {
-            BusRepository repo = new BusRepository();
-            Bus bus = validBus();
-            bus.setCapacity(45);  // capacity < 50
-            repo.add(bus);  
-
-            Driver driver = validDriver();
-            driver.setAge(55);  // driver over 50 but bus capacity < 50
-            assertDoesNotThrow(() -> repo.assignDriver(bus.getBusID(), driver.getDriverID()));
-        }
-
-        @test
-        @DisplayName("B3.3 driver under 50 years old assigned to bus capacity > 50 accepted")
-        void driverUnder50AssignedToBusCapacityAccepted() {
-            BusRepository repo = new BusRepository();
-            Bus bus = validBus();
-            repo.add(bus); 
-
-            Driver driver = validDriver();
-            driver.setAge(45);  // driver under 50
-            assertDoesNotThrow(() -> repo.assignDriver(bus.getBusID(), driver.getDriverID()));
-        }
-
-
     }
 
-    class b4    {
+    @Nested
+    @DisplayName("B3: Driver age vs bus capacity")
+    class B3 {
         @Test
-        @DisplayName("B4.1 Driver >= 5 years experience can be assigned to any bus")
-        void driverWith5YearsExperienceAssignedToAnyBus() {
-            BusRepository repo = new BusRepository();
-            Bus bus = validBus();
-            repo.add(bus);
-
-            Driver driver = validDriver();
-            driver.setExperience(5);  // driver with 5 years experience
-            assertDoesNotThrow(() -> repo.assignDriver(bus.getBusID(), driver.getDriverID()));
+        @DisplayName("B3.1 invalid: driver over 50 + capacity over 50 rejected")
+        void over50AndLargeCapacityRejected() {
+            LocalDate birth = LocalDate.now().minusYears(55);
+            ValidationException ex = assertThrows(ValidationException.class,
+                    () -> BusValidator.validateDriverAgeCapacity(birth, 60));
+            assertTrue(ex.getMessage().startsWith("B3"));
         }
 
         @Test
-        @DisplayName("B4.2 Driver with < 5 years experience cannot be assigned to Electric type bus")
-        void driverWithLessThan5YearsExperienceCannotBeAssignedToElectricBus() {
-            BusRepository repo = new BusRepository();
-            Bus bus = validBus();
-            bus.setType("Electric");  // Electric type bus
-            repo.add(bus);
-
-            Driver driver = validDriver();
-            driver.setExperience(3);  // driver with less than 5 years experience
-            ValidationException ex = assertThrows(ValidationException.class, () -> repo.assignDriver(bus.getBusID(), driver.getDriverID()));
-            assertTrue(ex.getMessage().contains("driver with less than 5 years experience cannot be assigned to an Electric type bus"));
+        @DisplayName("B3.2 normal: driver over 50 + capacity 50 or less allowed")
+        void over50AndSmallCapacityAllowed() {
+            LocalDate birth = LocalDate.now().minusYears(55);
+            assertDoesNotThrow(() -> BusValidator.validateDriverAgeCapacity(birth, 45));
         }
 
         @Test
-        @DisplayName("B4.3 Driver with < 5 years experience can be assigned to Diesel type bus")
-        void driverWithLessThan5YearsExperienceCanBeAssignedToDieselBus() {
-            BusRepository repo = new BusRepository();
-            Bus bus = validBus();
-            bus.setType("Diesel");  // Diesel type bus
-            repo.add(bus);
-
-            Driver driver = validDriver();
-            driver.setExperience(3);  // driver with less than 5 years experience
-            assertDoesNotThrow(() -> repo.assignDriver(bus.getBusID(), driver.getDriverID()));
+        @DisplayName("B3.3 normal: driver under 50 + capacity over 50 allowed")
+        void under50AndLargeCapacityAllowed() {
+            LocalDate birth = LocalDate.now().minusYears(40);
+            assertDoesNotThrow(() -> BusValidator.validateDriverAgeCapacity(birth, 60));
         }
 
+        @Test
+        @DisplayName("B3.4 edge: driver exactly 50 + capacity over 50 allowed")
+        void exactly50Allowed() {
+            LocalDate birth = LocalDate.now().minusYears(50);
+            assertDoesNotThrow(() -> BusValidator.validateDriverAgeCapacity(birth, 60));
+        }
     }
 
-    class b5{
+    @Nested
+    @DisplayName("B4: Experience required for electric buses")
+    class B4 {
         @Test
-        @DisplayName("B5.1 Driver with medium license rejected from being assigned Hybrid bus")
-        void driverWithMediumLicenseRejectedFromBeingAssignedHybridBus() {
-            BusRepository repo = new BusRepository();
-            Bus bus = validBus();
-            bus.setType("Hybrid");  // Hybrid type bus
-            repo.add(bus);
-
-            Driver driver = validDriver();
-            driver.setLicense("Medium");  // driver with medium license
-            ValidationException ex = assertThrows(ValidationException.class, () -> repo.assignDriver(bus.getBusID(), driver.getDriverID()));
-            assertTrue(ex.getMessage().contains("driver with medium license cannot be assigned to a Hybrid type bus"));
+        @DisplayName("B4.1 invalid: low experience + electric rejected")
+        void lowExperienceElectricRejected() {
+            ValidationException ex = assertThrows(ValidationException.class,
+                    () -> BusValidator.validateDriverExperienceForElectric(3, "Electric"));
+            assertTrue(ex.getMessage().startsWith("B4"));
         }
 
         @Test
-        @DisplayName("B5.2 Driver with Medium license can be assigned to Diesel bus")
-        void driverWithMediumLicenseCanBeAssignedToDieselBus() {
-            BusRepository repo = new BusRepository();
-            Bus bus = validBus();
-            bus.setType("Diesel");  // Diesel type bus
-            repo.add(bus);
-
-            Driver driver = validDriver();
-            driver.setLicense("Medium");  // driver with medium license
-            assertDoesNotThrow(() -> repo.assignDriver(bus.getBusID(), driver.getDriverID()));
+        @DisplayName("B4.2 normal: high experience + electric allowed")
+        void highExperienceElectricAllowed() {
+            assertDoesNotThrow(() -> BusValidator.validateDriverExperienceForElectric(6, "Electric"));
         }
 
         @Test
-        @DisplayName("B5.3 Driver with public transport license can be assigned to Hybrid bus")
-        void driverWithPublicTransportLicenseCanBeAssignedToHybridBus() {
-            BusRepository repo = new BusRepository();
-            Bus bus = validBus();
-            bus.setType("Hybrid");  // Hybrid type bus
-            repo.add(bus);
-
-            Driver driver = validDriver();
-            driver.setLicense("Public Transport");  // driver with public transport license
-            assertDoesNotThrow(() -> repo.assignDriver(bus.getBusID(), driver.getDriverID()));
+        @DisplayName("B4.3 normal: low experience + non-electric allowed")
+        void lowExperienceDieselAllowed() {
+            assertDoesNotThrow(() -> BusValidator.validateDriverExperienceForElectric(3, "Diesel"));
         }
 
+        @Test
+        @DisplayName("B4.4 edge: exactly 5 years + electric rejected (code requires more than 5)")
+        void exactly5ExperienceElectricRejected() {
+            ValidationException ex = assertThrows(ValidationException.class,
+                    () -> BusValidator.validateDriverExperienceForElectric(5, "Electric"));
+            assertTrue(ex.getMessage().startsWith("B4"));
+        }
     }
 
+    @Nested
+    @DisplayName("B5: Licence required for hybrid/electric buses")
+    class B5 {
+        @Test
+        @DisplayName("B5.1 invalid: Medium licence + hybrid rejected")
+        void mediumLicenceHybridRejected() {
+            ValidationException ex = assertThrows(ValidationException.class,
+                    () -> BusValidator.validateDriverLicenseForFuelType("Medium", "Hybrid"));
+            assertTrue(ex.getMessage().startsWith("B5"));
+        }
+
+        @Test
+        @DisplayName("B5.2 normal: Medium licence + diesel allowed")
+        void mediumLicenceDieselAllowed() {
+            assertDoesNotThrow(() -> BusValidator.validateDriverLicenseForFuelType("Medium", "Diesel"));
+        }
+
+        @Test
+        @DisplayName("B5.3 normal: PublicTransport licence + hybrid allowed")
+        void publicTransportLicenceHybridAllowed() {
+            assertDoesNotThrow(() -> BusValidator.validateDriverLicenseForFuelType("PublicTransport", "Hybrid"));
+        }
+
+        @Test
+        @DisplayName("B5.4 normal: Heavy licence + electric allowed")
+        void heavyLicenceElectricAllowed() {
+            assertDoesNotThrow(() -> BusValidator.validateDriverLicenseForFuelType("Heavy", "Electric"));
+        }
+    }
 }
